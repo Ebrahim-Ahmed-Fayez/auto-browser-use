@@ -1,4 +1,6 @@
 browser-use
-gradio>=4.44.0
+# Pinned to <5: gradio 5's server-side rendering needs Node.js and renders a
+# broken (unstyled) page in a slim image. v4 is SSE-based and Node-free.
+gradio>=4.44.0,<5.0
 python-dotenv>=1.0.0
 playwright

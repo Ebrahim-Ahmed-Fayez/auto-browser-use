@@ -7,12 +7,15 @@ ENV DEBIAN_FRONTEND=noninteractive \
 	DISPLAY=:99 \
 	PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
-# Virtual display + VNC + web VNC + process supervisor + common browser fonts.
+# Virtual display + VNC + web VNC + reverse proxy + supervisor + browser fonts.
+# (gettext-base provides envsubst, used by start.sh to template the nginx port.)
 RUN apt-get update && apt-get install -y --no-install-recommends \
 		xvfb \
 		x11vnc \
 		novnc \
 		websockify \
+		nginx \
+		gettext-base \
 		supervisor \
 		bash \
 		ca-certificates \
@@ -31,8 +34,10 @@ RUN uv pip install --system --no-cache -r requirements.txt \
 	&& playwright install --with-deps chromium
 
 COPY . /app
+RUN chmod +x /app/start.sh
 
-# 7860 = Gradio UI, 6080 = noVNC live browser view.
-EXPOSE 7860 6080
+# Single public port: nginx serves the Gradio UI at / and noVNC at /vnc/.
+# On Back4App, set the App Settings port to 7860 (or set the PORT env var).
+EXPOSE 7860
 
-CMD ["supervisord", "-c", "/app/supervisord.conf"]
+CMD ["bash", "/app/start.sh"]

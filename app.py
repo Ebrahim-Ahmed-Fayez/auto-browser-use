@@ -1,8 +1,12 @@
 """Gradio UI to trigger the browser-use task, plus a live noVNC view of the browser.
 
-Endpoints when running in Docker:
-  - http://<host>:7860  -> this Gradio UI (edit + run the task, watch logs)
-  - http://<host>:6080  -> noVNC, watch the headed browser live
+Everything is served behind a single port by nginx (see nginx.conf.template), so
+it works on hosts that expose only one public port (Back4App, Railway, Render,
+Hugging Face Spaces, ...). Two paths on the same URL:
+  - /            -> this Gradio UI (edit + run the task, watch logs)
+  - /vnc/vnc.html -> noVNC, watch the headed browser live
+
+This app itself only listens on an internal port; nginx proxies to it.
 """
 
 from __future__ import annotations
@@ -19,8 +23,10 @@ from agent_runner import DEFAULT_TASK, run_task
 
 load_dotenv()
 
+# Port this app listens on. Locally that is the URL you open (7860). In Docker
+# it is an INTERNAL port (overridden to 7861) that nginx proxies "/" to — the
+# public port is nginx's PORT.
 GRADIO_PORT = int(os.getenv("GRADIO_PORT", "7860"))
-NOVNC_PORT = int(os.getenv("NOVNC_PORT", "6080"))
 
 
 class _QueueLogHandler(logging.Handler):
@@ -78,14 +84,15 @@ async def run(task: str):
 		bu_logger.setLevel(prev_level)
 
 
-# Point the embedded noVNC iframe at the current host on the noVNC port. Done in
-# JS on load so it works regardless of where the container is deployed.
+# Point the embedded noVNC iframe at the SAME origin under /vnc/ (nginx proxies
+# it to websockify). Same-origin means it just works over HTTPS — no mixed
+# content, no second public port needed.
 _NOVNC_JS = (
 	"() => {"
 	"  const f = document.getElementById('novnc-frame');"
-	"  if (f) { f.src = location.protocol + '//' + location.hostname + ':%d/vnc.html?autoconnect=true&resize=remote'; }"
+	"  if (f) { f.src = location.origin + '/vnc/vnc.html?autoconnect=true&resize=remote'; }"
 	"}"
-) % NOVNC_PORT
+)
 
 
 with gr.Blocks(title="browser-use sandbox") as demo:
@@ -102,7 +109,7 @@ with gr.Blocks(title="browser-use sandbox") as demo:
 			result_box = gr.Textbox(label="Result", lines=4)
 			log_box = gr.Textbox(label="Agent logs", lines=18, autoscroll=True)
 		with gr.Column(scale=1):
-			gr.Markdown(f"### Live browser (noVNC, port {NOVNC_PORT})")
+			gr.Markdown("### Live browser (noVNC)")
 			gr.HTML(
 				'<iframe id="novnc-frame" '
 				'style="width:100%;height:70vh;border:1px solid #ddd;border-radius:8px;"></iframe>'
@@ -113,4 +120,10 @@ with gr.Blocks(title="browser-use sandbox") as demo:
 
 
 if __name__ == "__main__":
-	demo.queue(default_concurrency_limit=1).launch(server_name="0.0.0.0", server_port=GRADIO_PORT)
+	# ssr_mode is intentionally not used: pinned to gradio<5, which has no SSR and
+	# needs no Node.js, so the UI renders correctly inside the slim image.
+	demo.queue(default_concurrency_limit=1).launch(
+		server_name="0.0.0.0",
+		server_port=GRADIO_PORT,
+		show_error=True,
+	)

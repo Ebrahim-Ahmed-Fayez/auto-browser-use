@@ -32,20 +32,32 @@ uv run python app.py
 
 ## Run with Docker (headed browser via noVNC)
 
+Everything is served behind **one port** by an in-container nginx, so it works
+on hosts that expose only a single public port.
+
 ```bash
 docker build -t browser-use-sandbox .
 # --env-file keeps your API key OUT of the image layers
-docker run --rm -p 7860:7860 -p 6080:6080 --env-file .env browser-use-sandbox
+docker run --rm -p 7860:7860 --env-file .env browser-use-sandbox
 ```
 
-Then open:
+Then open (same host + port, two paths):
 
-- **Gradio UI:**  http://localhost:7860  — edit the task and click *Run task*.
-- **Live browser:** http://localhost:6080/vnc.html  — watch the headed browser.
+- **Gradio UI:**   http://localhost:7860/            — edit the task and click *Run task*.
+- **Live browser:** http://localhost:7860/vnc/vnc.html — watch the headed browser.
 
-## Deploy
+## Deploy to Back4App (or any single-port host)
 
-Push the image to any self-managed host (a VM, Fly.io, Railway, Render, a
-Kubernetes pod, etc.) and expose ports **7860** and **6080**. Set the `LLM_*`
-and `TASK` variables in your platform's environment / secrets instead of
-shipping `.env`.
+Back4App Containers exposes exactly **one** public HTTPS port, which is why both
+endpoints share a port here. To deploy:
+
+1. Push this folder to a Git repo and create a Back4App Container app from it.
+2. In **App Settings**, set the container **Port to `7860`** (matches `EXPOSE`).
+   The platform terminates HTTPS for you; nginx serves both paths on that port.
+3. Set `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, and `TASK` as environment
+   variables in the dashboard instead of shipping `.env`.
+4. Open `https://<your-app>.back4app.io/` for the UI and
+   `https://<your-app>.back4app.io/vnc/vnc.html` for the live browser.
+
+The same pattern works on Railway, Render, Fly.io, Hugging Face Spaces, etc.:
+expose port `7860` (or set the `PORT` env var and nginx follows it).
