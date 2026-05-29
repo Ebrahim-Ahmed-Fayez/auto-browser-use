@@ -120,10 +120,11 @@ with gr.Blocks(title="browser-use sandbox") as demo:
 
 
 if __name__ == "__main__":
-	# ssr_mode is intentionally not used: pinned to gradio<5, which has no SSR and
-	# needs no Node.js, so the UI renders correctly inside the slim image.
+	# ssr_mode=False -> client-side rendering, so no Node.js is required in the
+	# slim image. (SSR is off by default off-Spaces; we force it to be safe.)
 	demo.queue(default_concurrency_limit=1).launch(
 		server_name="0.0.0.0",
 		server_port=GRADIO_PORT,
+		ssr_mode=False,
 		show_error=True,
 	)

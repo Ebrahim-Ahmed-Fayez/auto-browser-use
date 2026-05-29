@@ -1,7 +1,11 @@
-browser-use
-# Pinned to <5: gradio 5's server-side rendering needs Node.js and renders a
-# broken (unstyled) page in a slim image. v4 is SSE-based and Node-free.
-gradio>=4.44.0,<5.0
+# Pinned to the browser-use that generated this folder so its exact
+# dependency pins are honoured. Leaving it unpinned lets the resolver
+# DOWNGRADE browser-use to an ancient version to satisfy gradio, which
+# breaks imports such as `from browser_use import ChatOpenAI`.
+browser-use==0.12.9
+# gradio >=5 (resolves to 6.x): compatible with browser-use deps, and
+# unlike gradio 4 it does not import the removed huggingface_hub.HfFolder.
+# SSR (which needs Node.js) is off by default and we force ssr_mode=False.
+gradio>=5
 python-dotenv>=1.0.0
 playwright
-huggingface_hub>=0.23.0,<1.0
